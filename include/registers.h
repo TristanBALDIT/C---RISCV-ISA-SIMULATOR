@@ -5,14 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-#define NUM_REGS 32
-
-// Register file: x0 to x31
-extern uint32_t regs[NUM_REGS];
-
-// 32-bit program counter
-extern uint32_t PC;
+#include "hart.h"
 
 // Enum for readability 
 typedef enum {
@@ -61,8 +54,8 @@ static inline const char *regName(reg_t r) {
     return names[r];
 }
 
-void dumpRegisterContents();
-int dumpRegisterContentsFile(const char *filename);
+void dumpRegisterContents(Hart *harts, int nhart);
+int dumpRegisterContentsFile(const char *filename, Hart *hart);
 char* makeDumpFilename(const char *input);
 
 #endif

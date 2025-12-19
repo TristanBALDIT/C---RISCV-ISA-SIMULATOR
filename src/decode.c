@@ -70,7 +70,7 @@ decoded_fields getRelevantFields(instruction_t instrType, opcode_t opcode, uint3
             decodedInstr.j.imm = getImmJFormat(instr);
             break;
         case UNKNOWN_TYPE:
-            // TODO BAD INSTRUCTION
+            // TODO BAD INSTRUCTION / OFFLOAD / CUSTOM
             break;
         default:
             // TODO BAD INSTRUCTION

@@ -1,8 +1,8 @@
 #include "../include/execute.h"
 
-int handleRType(decoded_fields instr) {
-    uint32_t rs1 = regs[instr.r.rs1]; // Soucre register
-    uint32_t rs2 = regs[instr.r.rs2]; // Source register
+int handleRType(decoded_fields instr, Hart *hart) {
+    uint32_t rs1 = hart->regs[instr.r.rs1]; // Soucre register
+    uint32_t rs2 = hart->regs[instr.r.rs2]; // Source register
     uint32_t result = 0; // The value to place in the destination register
 
     switch (instr.r.funct3) {
@@ -55,13 +55,13 @@ int handleRType(decoded_fields instr) {
     
     // Prevents destination register from updating if its the x0 (ZERO) register
     if (instr.r.rd != ZERO) {
-        regs[instr.r.rd] = result;
+        hart->regs[instr.r.rd] = result;
     }
 
     return 0;
 }
-int handleIArithmetic(decoded_fields instr) {
-    uint32_t rs1 = regs[instr.i.rs1]; // source register
+int handleIArithmetic(decoded_fields instr, Hart *hart) {
+    uint32_t rs1 = hart->regs[instr.i.rs1]; // source register
     imm_t imm = instr.i.imm; // imm value
     uint32_t result = 0; // The value to place in the destination register
 
@@ -120,13 +120,13 @@ int handleIArithmetic(decoded_fields instr) {
 
     // Prevents destination register from updating if its the x0 (ZERO) register.
     if (instr.i.rd != ZERO) {
-        regs[instr.i.rd] = result;
+        hart->regs[instr.i.rd] = result;
     }
 
     return 0;
 }
-int handleILoad(decoded_fields instr, Memory *memory) {
-    uint32_t rs1 = regs[instr.i.rs1];
+int handleILoad(decoded_fields instr, Memory *memory, Hart *hart) {
+    uint32_t rs1 = hart->regs[instr.i.rs1];
     imm_t offset = instr.i.imm;
     uint32_t address = rs1 + offset; // Memory address to load from
     uint32_t result = 0; // The value to place in the destination register
@@ -158,28 +158,28 @@ int handleILoad(decoded_fields instr, Memory *memory) {
 
     // Prevents destination register from updating if its the x0 (ZERO) register
     if (instr.i.rd != ZERO) {
-        regs[instr.i.rd] = result;
+        hart->regs[instr.i.rd] = result;
     }
 
     return 0;
 }
-int handleJALR(decoded_fields instr){
-    uint32_t rs1 = regs[instr.i.rs1]; // Soucre register
+int handleJALR(decoded_fields instr, Hart *hart){
+    uint32_t rs1 = hart->regs[instr.i.rs1]; // Soucre register
     imm_t offset = instr.i.imm; 
     uint32_t target = (rs1 + offset) & 0xFFFFFFFE;
 
     // Like JAL, if we are jumping we need to store the return address (current PC + 4) 
     if (instr.i.rd != ZERO) { // If rd is x0, then we cannot override it (ie. we aren't returning)
-        regs[instr.i.rd] = PC + 4;
+        hart->regs[instr.i.rd] = hart->pc + 4;
     }
 
-    PC = target;
+    hart->pc = target;
     return 0;
 }
-int handleECALL(Memory *memory){
+int handleECALL(Memory *memory, Hart *hart){
     // Load a7 and a0 to identify ecall 
-    uint32_t a0 = regs[A0];
-    uint32_t a7 = regs[A7];
+    uint32_t a0 = hart->regs[A0];
+    uint32_t a7 = hart->regs[A7];
 
     // ECALL's from Ripes documentation
     switch (a7) {
@@ -200,6 +200,7 @@ int handleECALL(Memory *memory){
             }
             break;
         case 10: // Halts the simulator
+            hart->running = false;
             return 1; // By returning 1 we signal to the main loop to exit
         case 11: // Prints the value located in a0 as an ASCII character
             printf("%c", (char) a0); // Assuming that a0 is a valid ASCII char
@@ -217,29 +218,30 @@ int handleECALL(Memory *memory){
             printf("%u", a0);
             break;
         case 93: // Halts the simulator and exits with status code in a0
-            return 1; // By returning 1 we signal to the main loop to exit 
+            hart->running = false;
+            return 1; // By returning 1 we signal to the main loop to exit
         default:
             return -1; // Unknown ECALL type
     }
     return 0;
 }
-int handleIType(decoded_fields instr, Memory *memory){
+int handleIType(decoded_fields instr, Memory *memory, Hart *hart){
     switch (instr.opcode) {
         case IMM: // Arithmetic/logical immediates
-            return handleIArithmetic(instr);
+            return handleIArithmetic(instr, hart);
         case LOAD: // Loads from memory
-            return handleILoad(instr, memory);
+            return handleILoad(instr, memory, hart);
         case JALR: // Jump and link register
-            return handleJALR(instr);
+            return handleJALR(instr, hart);
         case SYSTEM: // Handles the ecall instructions 
-            return handleECALL(memory); 
+            return handleECALL(memory, hart);
         default:
             return -1; // Unknown I-type opcode
     }
 }
-int handleSType(decoded_fields instr, Memory *memory){
-    uint32_t rs1 = regs[instr.s.rs1];
-    uint32_t rs2 = regs[instr.s.rs2];
+int handleSType(decoded_fields instr, Memory *memory, Hart *hart){
+    uint32_t rs1 = hart->regs[instr.s.rs1];
+    uint32_t rs2 = hart->regs[instr.s.rs2];
     imm_t offset = instr.s.imm;
     uint32_t address = rs1 + offset;
 
@@ -263,18 +265,18 @@ int handleSType(decoded_fields instr, Memory *memory){
     return 0;
 
 }
-int handleUType(decoded_fields instr){
+int handleUType(decoded_fields instr, Hart *hart){
     switch (instr.opcode) {
         case LUI: // Load Upper Immediate (loads 20 bit imm (<< 12) into upper 20 bits of reg)
             // rd = imm
             if(instr.u.rd != ZERO){
-                regs[instr.u.rd] = instr.u.imm;
+                hart->regs[instr.u.rd] = instr.u.imm;
             }
             break;
         case AUIPC: // Add Upper Immediate to PC (adds 20 bit imm (<< 12) to PC)
             if(instr.u.rd != ZERO){
                 // rd = PC + imm
-                regs[instr.u.rd] = PC + instr.u.imm;
+                hart->regs[instr.u.rd] = hart->pc + instr.u.imm;
             }
             break;
         default:
@@ -283,9 +285,9 @@ int handleUType(decoded_fields instr){
 
     return 0;
 }
-int handleBType(decoded_fields instr) {
-    uint32_t rs1 = regs[instr.b.rs1]; // Source register
-    uint32_t rs2 = regs[instr.b.rs2]; // Source register
+int handleBType(decoded_fields instr, Hart *hart) {
+    uint32_t rs1 = hart->regs[instr.b.rs1]; // Source register
+    uint32_t rs2 = hart->regs[instr.b.rs2]; // Source register
     imm_t pcOffset = instr.b.imm; //
 
     int shouldBranch = 0;
@@ -320,39 +322,39 @@ int handleBType(decoded_fields instr) {
     }
 
     if(shouldBranch == 1){
-        PC += pcOffset;
+        hart->pc += pcOffset;
     }else{
-        PC += 4; // DONT ALSO INCREMENT PC IN MAIN
+        hart->pc += 4; // DONT ALSO INCREMENT PC IN MAIN
     }
 
     return 0;
 }
-int handleJType(decoded_fields instr) {
+int handleJType(decoded_fields instr, Hart *hart) {
     imm_t pcOffset = instr.j.imm;
 
     // Since we are jumping we need to store the return address (current PC + 4) 
     if (instr.j.rd != ZERO){  // If rd is x0, then we cannot override it (ie. we aren't returning)
-        regs[instr.j.rd] = PC + 4;
+        hart->regs[instr.j.rd] = hart->pc + 4;
     }
-    PC += pcOffset;
+    hart->pc += pcOffset;
 
     return 0;
 }
 
-int executeInstruction(decoded_fields instr, Memory *memory){
+int executeInstruction(decoded_fields instr, Memory *memory, Hart *hart){
     switch(instr.instrType){
     case R_TYPE:
-        return handleRType(instr);
+        return handleRType(instr, hart);
     case I_TYPE:
-        return handleIType(instr, memory);
+        return handleIType(instr, memory, hart);
     case S_TYPE:
-        return handleSType(instr, memory);
+        return handleSType(instr, memory, hart);
     case U_TYPE:
-        return handleUType(instr);
+        return handleUType(instr, hart);
     case B_TYPE:
-        return handleBType(instr);
+        return handleBType(instr, hart);
     case J_TYPE:
-        return handleJType(instr);
+        return handleJType(instr, hart);
     default:
         return -1;
     }

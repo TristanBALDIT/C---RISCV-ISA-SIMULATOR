@@ -6,20 +6,21 @@
 #include "instruction.h"
 #include "registers.h"
 #include "memory.h"
+#include "hart.h"
 
-int executeInstruction(decoded_fields decoded, Memory *mem );
+int executeInstruction(decoded_fields decoded, Memory *mem, Hart *hart );
     
-int handleRType(decoded_fields instr);
-int handleIType(decoded_fields instr, Memory *memory);
-int handleSType(decoded_fields instr, Memory *memory);
-int handleUType(decoded_fields instr);
-int handleBType(decoded_fields instr);
-int handleJType(decoded_fields instr);
+int handleRType(decoded_fields instr, Hart *hart);
+int handleIType(decoded_fields instr, Memory *memory, Hart *hart);
+int handleSType(decoded_fields instr, Memory *memory, Hart *hart);
+int handleUType(decoded_fields instr, Hart *hart);
+int handleBType(decoded_fields instr, Hart *hart);
+int handleJType(decoded_fields instr, Hart *hart);
 
 // I-Type Helpers
-int handleIArithmetic(decoded_fields instr);
-int handleILoad(decoded_fields instr, Memory *memory);
-int handleJALR(decoded_fields instr);
-int handleECALL(Memory *memory);
+int handleIArithmetic(decoded_fields instr, Hart *hart);
+int handleILoad(decoded_fields instr, Memory *memory, Hart *hart);
+int handleJALR(decoded_fields instr, Hart *hart);
+int handleECALL(Memory *memory, Hart *hart);
 
 #endif

@@ -1,10 +1,16 @@
+
 #include "../include/registers.h"
 
-void dumpRegisterContents(){
-    for (int i = 0; i < NUM_REGS; i++) {
-        printf("x%d (%s): 0x%08X\n", i, regName((reg_t)i), regs[i]);
+void dumpRegisterContents(Hart *harts, int nhart) {
+    for (int h = 0; h < nhart; h++) {
+        Hart *hart = &harts[h];
+        printf("==== HART %d ====\n", hart->hartid);
+        for (int i = 0; i < NUM_REGS; i++) {
+            printf("x%d (%s): 0x%016llX\n", i, regName((reg_t)i), hart->regs[i]);
+        }
+        printf("PC : 0x%016llX\n", hart->pc);
+        printf("\n");
     }
-    return;
 }
 
 // Returns new filename with <basename>-answer.res
@@ -36,7 +42,7 @@ char *makeDumpFilename(const char *input) {
     return output;
 }
 
-int dumpRegisterContentsFile(const char *filename) {
+int dumpRegisterContentsFile(const char *filename, Hart *hart) {
     char *dumpFilename = makeDumpFilename(filename);
     if (!dumpFilename) {
         fprintf(stderr, "Failed to allocate dump filename\n");
@@ -49,7 +55,7 @@ int dumpRegisterContentsFile(const char *filename) {
         return -1;
     }
 
-    size_t written = fwrite(regs, sizeof(uint32_t), NUM_REGS, file);
+    size_t written = fwrite(hart->regs, sizeof(uint32_t), NUM_REGS, file);
     fclose(file);
 
     if (written != NUM_REGS) {
