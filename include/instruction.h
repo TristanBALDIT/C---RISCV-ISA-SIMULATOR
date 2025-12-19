@@ -105,13 +105,19 @@ static inline const char *funct3Name(opcode_t opcode, funct3_t f3) {
 
         case LOAD:
             switch (f3) {
+                case F3_000: return "LB";
+                case F3_001: return "LH";
                 case F3_010: return "LW";
+                case F3_100: return "LBU";
+                case F3_101: return "LHU";
                 default:
                     return "UNKNOWN";
             }
 
         case STORE:
             switch (f3) {
+                case F3_000: return "SB";
+                case F3_001: return "SH";
                 case F3_010: return "SW";
                 default:
                     return "UNKNOWN";

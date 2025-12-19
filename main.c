@@ -8,6 +8,7 @@
 #include "include/registers.h"
 #include "include/execute.h"
 #include "include/memory.h"
+#include "include/profiling.h"
 
 
 // Register and Program Counter setup
@@ -15,9 +16,16 @@ uint32_t regs[NUM_REGS] = {0};
 uint32_t PC = MEM_BASE;
 
 int main(int argc, char *argv[]) {
-    if (argc < 2) {
-        printf("Usage: %s <binary_file>\n", argv[0]);
+    int profiling_enabled = 0;
+    struct dict_entry *profiling_dict = NULL;
+
+    if (argc < 2 | argc > 3) {
+        printf("Usage: %s [-p] <binary_file>\n", argv[0]);
         return 1;
+    }
+
+    if (argc == 3 && strcmp(argv[1], "-p") == 0) {
+        profiling_enabled = 1;
     }
 
     Memory mem;
@@ -28,7 +36,7 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
-    FILE *file = fopen(argv[1], "rb");
+    FILE *file = fopen(argv[argc-1], "rb");
     if (!file) {
         perror("Failed to open file");
         free(mem.data);
@@ -53,7 +61,12 @@ int main(int argc, char *argv[]) {
 
     while (PC < fsize) {
         uint32_t instr = loadW(&mem, PC);                 
-        decoded_fields decoded = decodeInstruction(instr); 
+        decoded_fields decoded = decodeInstruction(instr);
+
+        if (profiling_enabled) {
+            basic_profiling(decoded, &profiling_dict);
+        }
+
         int status = executeInstruction(decoded, &mem); 
 
         if (status == 1) {
@@ -67,7 +80,12 @@ int main(int argc, char *argv[]) {
     }
     // Have some logic to flush registers to a file...
     dumpRegisterContents();
-    int wroteFile = dumpRegisterContentsFile(argv[1]);
+
+    if (profiling_enabled) {
+        dump_and_free_profile(profiling_dict);
+    }
+
+    int wroteFile = dumpRegisterContentsFile(argv[argc-1]);
 
     if(wroteFile < 0){
         perror("Failed to write register to a file\n");
