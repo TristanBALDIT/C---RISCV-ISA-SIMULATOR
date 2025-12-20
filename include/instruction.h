@@ -27,10 +27,11 @@ typedef enum{
     STORE = 0x23,   // 0100011 -> SB, SH, SW
     BRANCH = 0x63,  // 1100011 -> BEQ, BNE, BLT, BGE, BLTU, BGEU
     JALR = 0x67,    // 1100111 => JALR
-    NONIMM = 0x33,  // 0110011 -> ADD, SUB, SLL, SLT, SLTU, XOR, SRL, SRA, OR, AND
+    NONIMM = 0x33,  // 0110011 -> ADD, SUB, SLL, SLT, SLTU, XOR, SRL, SRA, OR, AND + M extension
     LUI = 0x37,     // 0110111 -> LUI
     JAL = 0x6F,     // 1101111 -> JAL
     SYSTEM = 0x73,  // 1110011 -> ECALL
+    A = 0x2F,       // 0101111 -> A extension
 } opcode_t;
 
 // Interface for funct3, RISCV-I are 3 bits
@@ -71,10 +72,11 @@ typedef enum {
 //     F7_SRAI = 0x20, // 0000000 -> Constant shift right arithmetic (specificaly I-Format instructions)
 typedef enum {
     F7_0000000 = 0x00,
-    F7_0100000 = 0x20
+    F7_0100000 = 0x20,
+    F7_0000001 = 0x01
 } funct7_t;
 
-static inline const char *funct3Name(opcode_t opcode, funct3_t f3) {
+static inline const char *funct3Name(opcode_t opcode, funct3_t f3, funct7_t f7) {
     switch (opcode) {
         case NONIMM:
             switch (f3) {
@@ -90,18 +92,33 @@ static inline const char *funct3Name(opcode_t opcode, funct3_t f3) {
             }
 
         case IMM:
-            switch (f3) {
-                case F3_000: return "ADDI";
-                case F3_010: return "SLTI";
-                case F3_011: return "SLTIU";
-                case F3_100: return "XORI";
-                case F3_110: return "ORI";
-                case F3_111: return "ANDI";
-                case F3_001: return "SLLI";
-                case F3_101: return "SRLI/SRAI";
-                default:
-                    return "UNKNOWN";
+            switch (f7) {
+                case F7_0000000:
+                    switch (f3) {
+                    case F3_000: return "ADDI";
+                    case F3_010: return "SLTI";
+                    case F3_011: return "SLTIU";
+                    case F3_100: return "XORI";
+                    case F3_110: return "ORI";
+                    case F3_111: return "ANDI";
+                    case F3_001: return "SLLI";
+                    case F3_101: return "SRLI/SRAI";
+                    default:
+                            return "UNKNOWN";
+                    }
+            case F7_0000001:
+                    switch (f3) {
+                        case F3_000: return "MUL";
+                        case F3_001: return "MULH";
+                        case F3_010: return "MULHSU";
+                        case F3_011: return "MULHU";
+                        case F3_100: return "DIV";
+                        case F3_101: return "DIVU";
+                        case F3_110: return "REM";
+                        case F3_111: return "REMU";
+                    }
             }
+
 
         case LOAD:
             switch (f3) {
@@ -141,15 +158,18 @@ static inline const char *funct3Name(opcode_t opcode, funct3_t f3) {
 }
 static inline const char *funct7Name(opcode_t opcode, funct3_t funct3, funct7_t funct7) {
     if (opcode == NONIMM) { // R-type
-        if (funct3 == F3_000) {
-            return (funct7 == F7_0100000) ? "SUB" : "ADD";
-        } else if (funct3 == F3_101) {
-            return (funct7 == F7_0100000) ? "SRA" : "SRL";
+        if (funct7 == F7_0000001) {
+            return "M";
         } else {
-            return "STANDARD"; // funct7 = 0
+            if (funct3 == F3_000) {
+                return (funct7 == F7_0100000) ? "SUB" : "ADD";
+            } else if (funct3 == F3_101) {
+                return (funct7 == F7_0100000) ? "SRA" : "SRL";
+            } else {
+                return "STANDARD"; // funct7 = 0
+            }
         }
     }
-
     return "UNUSED";
 }
 static inline const char *opcodeName(opcode_t opcode) {
@@ -167,7 +187,7 @@ static inline const char *opcodeName(opcode_t opcode) {
         case JALR:
             return "JALR";
         case NONIMM: 
-            return "NONIMM";  // ADD, SUB, etc.
+            return "NONIMM/M";  // ADD, SUB, etc. + M ext.
         case LUI:    
             return "LUI";
         case JAL:

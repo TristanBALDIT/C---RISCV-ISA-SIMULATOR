@@ -4,54 +4,107 @@ int handleRType(decoded_fields instr, Hart *hart) {
     uint32_t rs1 = hart->regs[instr.r.rs1]; // Soucre register
     uint32_t rs2 = hart->regs[instr.r.rs2]; // Source register
     uint32_t result = 0; // The value to place in the destination register
+    int32_t s1 = (int32_t)rs1;
+    int32_t s2 = (int32_t)rs2;
 
-    switch (instr.r.funct3) {
-        case F3_000: // ADD or SUB
-            // ADD: funct7 = 0x00
-            // SUB: funct7 = 0x20
-            result = (instr.r.funct7 == F7_0100000)
-                ? rs1 - rs2
-                : rs1 + rs2; 
+
+    switch (instr.r.funct7) {
+        case F7_0000001:    // M ext.
+            switch (instr.r.funct3) {
+
+            case F3_000:    // MUL
+                    result = (uint32_t)((int64_t)s1 * (int64_t)s2);
+                    break;
+
+            case F3_001:    // MULH
+                    result = (uint32_t)(((int64_t)s1 * (int64_t)s2) >> 32);
+                    break;
+
+            case F3_010:    // MULHSU
+                    result = (uint32_t)(((int64_t)s1 * (uint64_t)rs2) >> 32);
+                    break;
+
+            case F3_011:    // MULHU
+                    result = (uint32_t)(((uint64_t)rs1 * (uint64_t)rs2) >> 32);
+                    break;
+
+            case F3_100:    // DIV
+                    if (s2 == 0) result = 0xFFFFFFFF;
+                    else if (s1 == INT32_MIN && s2 == -1) result = INT32_MIN;
+                    else result = (uint32_t)(s1 / s2);
+                    break;
+
+            case F3_101:    // DIVU
+                    if (rs2 == 0) result = 0xFFFFFFFF;
+                    else result = rs1 / rs2;
+                    break;
+
+            case F3_110:    // REM
+                    if (s2 == 0) result = (uint32_t)s1;
+                    else if (s1 == INT32_MIN && s2 == -1) result = 0;
+                    else result = (uint32_t)(s1 % s2);
+                    break;
+
+            case F3_111:    // REMU
+                    if (rs2 == 0) result = rs1;
+                    else result = rs1 % rs2;
+                    break;
+
+            default:
+                    return -1;
+            }
             break;
-    
-        case F3_001: // SLL
-            // Shift logical left
-            result = rs1 << (rs2 & 0x1F);
-            break;
-    
-        case F3_010: // SLT
-            // SLT: set less than (signed)
-            result = ((int32_t) rs1 < (int32_t) rs2) ? 1 : 0;
-            break;
-    
-        case F3_011: // SLTU
-            // SLTU: set less than (unsigned)
-            result = (rs1 < rs2) ? 1 : 0;
-            break;
-    
-        case F3_100: // XOR
-            result = rs1 ^ rs2;
-            break;
-    
-        case F3_101: // SRL or SRA
-            // SRL: funct7 = 0x00
-            // SRA: funct7 = 0x20
-            result = (instr.r.funct7 == F7_0100000)
-                ? ((int32_t) rs1 >> (rs2 & 0x1F))   // SRA: shift right arithmetic (sign preserved)
-                : (rs1 >> (rs2 & 0x1F));    // SRL: shift right logical
-            break;
-    
-        case F3_110: // OR
-            result = rs1 | rs2;
-            break;
-    
-        case F3_111: // AND
-            result = rs1 & rs2;
-            break;
-    
-        default: // Unknown funct3
-            return -1;
+        default:            // Base ISA
+            switch (instr.r.funct3) {
+                case F3_000: // ADD or SUB
+                    // ADD: funct7 = 0x00
+                    // SUB: funct7 = 0x20
+                    result = (instr.r.funct7 == F7_0100000)
+                        ? rs1 - rs2
+                        : rs1 + rs2;
+                    break;
+
+                case F3_001: // SLL
+                    // Shift logical left
+                    result = rs1 << (rs2 & 0x1F);
+                    break;
+
+                case F3_010: // SLT
+                    // SLT: set less than (signed)
+                    result = ((int32_t) rs1 < (int32_t) rs2) ? 1 : 0;
+                    break;
+
+                case F3_011: // SLTU
+                    // SLTU: set less than (unsigned)
+                    result = (rs1 < rs2) ? 1 : 0;
+                    break;
+
+                case F3_100: // XOR
+                    result = rs1 ^ rs2;
+                    break;
+
+                case F3_101: // SRL or SRA
+                    // SRL: funct7 = 0x00
+                    // SRA: funct7 = 0x20
+                    result = (instr.r.funct7 == F7_0100000)
+                        ? ((int32_t) rs1 >> (rs2 & 0x1F))   // SRA: shift right arithmetic (sign preserved)
+                        : (rs1 >> (rs2 & 0x1F));    // SRL: shift right logical
+                    break;
+
+                case F3_110: // OR
+                    result = rs1 | rs2;
+                    break;
+
+                case F3_111: // AND
+                    result = rs1 & rs2;
+                    break;
+
+                default: // Unknown funct3
+                    return -1;
+            }
     }
+
+
     
     // Prevents destination register from updating if its the x0 (ZERO) register
     if (instr.r.rd != ZERO) {
