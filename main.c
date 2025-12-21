@@ -104,12 +104,12 @@ int main(int argc, char *argv[]) {
             int status = executeInstruction(decoded, &mem, hart);
 
             if (status == 1) {
-                printf("HART %d halted by ECALL\n", hart->hartid);
+                printf("\nHART %d halted by ECALL\n", hart->hartid);
                 continue;
             }
 
             if (status == -1) {
-                printf("Instruction unknown on HART %d : %d \n", hart->hartid, instr);
+                printf("Instruction unknown on HART %d :  0x%08X \n", hart->hartid, instr);
                 return -1;
             }
 

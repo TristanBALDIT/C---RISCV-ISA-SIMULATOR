@@ -243,12 +243,21 @@ int handleECALL(Memory *memory, Hart *hart){
             printf("%f", *(float *) &a0);
             break;
         case 4: // Prints the null-terminated string located at address in a0
+            char buf[256];
+            size_t idx = 0;
+            uint32_t addr = a0;
             while(1){ 
-                uint8_t a = loadB(memory, a0++);
-                if(a == '\0'){ // Assumes that a null-terminated string is present (since if not it will run forever)
+                uint8_t c = loadB(memory, addr++);
+                if (c == '\0') {
+                    if (idx > 0) {
+                        fwrite(buf, 1, idx, stdout);
+                    }
                     break;
-                }else{
-                    printf("%c", a);
+                }
+                buf[idx++] = (char)c;
+                if (idx == sizeof(buf)) {
+                    fwrite(buf, 1, idx, stdout);
+                    idx = 0;
                 }
             }
             break;
@@ -368,7 +377,7 @@ int handleBType(decoded_fields instr, Hart *hart) {
             break;
         case F3_111: // BGEU
             // Branch if greater tahn or equal (unsigned)
-            shouldBranch = (rs1 > rs2);
+            shouldBranch = (rs1 >= rs2);
             break;
         default:
             return -1; // Invalid B-Type funct3
