@@ -22,5 +22,6 @@ int handleIArithmetic(decoded_fields instr, Hart *hart);
 int handleILoad(decoded_fields instr, Memory *memory, Hart *hart);
 int handleJALR(decoded_fields instr, Hart *hart);
 int handleECALL(Memory *memory, Hart *hart);
+int handleCSR(decoded_fields instr, Hart *hart);
 
 #endif

@@ -19,9 +19,7 @@ void basic_profiling(decoded_fields instr, struct dict_entry **dict) {
             }
             break;
         case I_TYPE:
-            if (instr.opcode == SYSTEM) {
-                name = "ECALL";
-            } else if (instr.opcode == JALR) {
+            if (instr.opcode == JALR) {
                 name = "JALR";
             } else{
                 name = funct3Name(instr.opcode, instr.i.funct3, instr.r.funct7);

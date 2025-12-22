@@ -152,6 +152,19 @@ static inline const char *funct3Name(opcode_t opcode, funct3_t f3, funct7_t f7) 
                     return "UNKNOWN";
             }
 
+        case SYSTEM:
+            switch (f3) {
+                case F3_000: return "ECALL";
+                case F3_001: return "CSRRW";
+                case F3_010: return "CSRRS";
+                case F3_011: return "CSRRC";
+                case F3_101: return "CSRRWI";
+                case F3_110: return "CSRRSI";
+                case F3_111: return "CSRRCI";
+                default:
+                        return "UNKNOWN";
+            }
+
         default:
             return "UNKNOWN";
     }

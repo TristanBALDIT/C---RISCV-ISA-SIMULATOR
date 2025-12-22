@@ -295,8 +295,13 @@ int handleIType(decoded_fields instr, Memory *memory, Hart *hart){
             return handleILoad(instr, memory, hart);
         case JALR: // Jump and link register
             return handleJALR(instr, hart);
-        case SYSTEM: // Handles the ecall instructions 
-            return handleECALL(memory, hart);
+        case SYSTEM: // Handles the ecall instructions
+            switch (instr.i.funct3) {
+                case F3_000:
+                    return handleECALL(memory, hart);
+                default :
+                    return handleCSR(instr, hart);
+            }
         default:
             return -1; // Unknown I-type opcode
     }
@@ -419,5 +424,67 @@ int executeInstruction(decoded_fields instr, Memory *memory, Hart *hart){
         return handleJType(instr, hart);
     default:
         return -1;
+    }
+}
+
+int handleCSR(decoded_fields instr, Hart *hart) {
+    uint32_t* csr =  csr_map(hart, instr.i.imm) ;
+
+    if (!csr) {
+        printf("Illegal CSR: 0x%x\n", instr.i.imm);
+        return -1;
+    }
+
+    switch (instr.i.funct3) {
+        case F3_001: // CSRRW
+
+            if (instr.i.rd != ZERO) {
+                hart->regs[instr.i.rd] = *csr;
+            }
+            *csr = hart->regs[instr.i.rs1];
+            break;
+
+        case F3_010: // CSRRS
+
+            if (instr.i.rd != ZERO) {
+                hart->regs[instr.i.rd] = *csr;
+            }
+            *csr = *csr | hart->regs[instr.i.rs1];
+            break;
+
+        case F3_011: // CSRRC
+
+            if (instr.i.rd != ZERO) {
+                hart->regs[instr.i.rd] = *csr;
+            }
+            *csr = *csr & ~hart->regs[instr.i.rs1];
+            break;
+
+        case F3_101: // CSRRWI
+
+            if (instr.i.rd != ZERO) {
+                hart->regs[instr.i.rd] = *csr;
+            }
+            *csr = (uint32_t) instr.i.rs1;
+            break;
+
+        case F3_110: // CSRRSI
+
+            if (instr.i.rd != ZERO) {
+                hart->regs[instr.i.rd] = *csr;
+            }
+            *csr = *csr | (uint32_t) instr.i.rs1;
+            break;
+
+        case F3_111: // CSRRCI
+
+            if (instr.i.rd != ZERO) {
+                hart->regs[instr.i.rd] = *csr;
+            }
+            *csr = *csr | ~(uint32_t) instr.i.rs1;
+            break;
+
+        default:
+            return -1; // Invalid CSR funct3
     }
 }
